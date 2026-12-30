@@ -1,0 +1,21 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - redis
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:-replace-with-50-char-random-secret}"
+      TEMPLATE_ENCRYPTION_KEY: "${TEMPLATE_ENCRYPTION_KEY:-}"
+      REDIS_URL: "redis://redis:6379/1"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1"
+      DJANGO_SECURE_SSL_REDIRECT: "false"
+      DJANGO_COOKIE_SECURE: "false"

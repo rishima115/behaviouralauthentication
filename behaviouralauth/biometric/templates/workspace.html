@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Workspace · BehaviouralAuth{% endblock %}
+{% block content %}
+<div id="bio-app"
+     data-mode="workspace"
+     data-window-ms="{{ window_ms }}"
+     data-signing-secret="{{ signing_secret }}">
+  <h1>Continuous Authentication Workspace</h1>
+  <p class="subtitle">
+    Live dual-model verification runs in 15-second windows. Risk &ge; {{ mfa_threshold|floatformat:0 }} triggers step-up MFA;
+    risk &ge; {{ terminate_threshold|floatformat:0 }} terminates the session.
+  </p>
+
+  <div class="grid grid-4">
+    <div class="card">
+      <div class="stat-label">Profile Status</div>
+      <div class="stat-value" style="font-size: 18px;">
+        {% if profile.is_enrolled %}Enrolled v{{ profile.model_version }}{% else %}Pending{% endif %}
+      </div>
+      <div class="stat-sub">{{ profile.enrollment_samples_count }} encrypted templates</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Current Risk Score</div>
+      <div class="stat-value" id="risk-value">{{ active_session.current_risk_score|default:0|floatformat:1 }} / 100</div>
+      <div class="progress-track" style="height: 6px; margin-bottom: 0;">
+        <div id="risk-bar" class="progress-fill ok" style="width: {{ active_session.current_risk_score|default:0 }}%;"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Model Anomaly Scores</div>
+      <div class="stat-value" style="font-size: 16px;">
+        IF <span id="if-score">—</span> · SVM <span id="svm-score">—</span>
+      </div>
+      <div class="stat-sub">Decision: <span id="decision-badge" class="badge badge-ok">allow</span></div>
+    </div>
+    <div class="card">
+      <div class="stat-label">MFA Protection</div>
+      <div class="stat-value" style="font-size: 18px;">
+        {% if profile.mfa_enabled %}Enabled{% else %}Not Set{% endif %}
+      </div>
+      <div class="stat-sub"><a href="{% url 'mfa_setup' %}">Configure TOTP authenticator</a></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="actions-row" style="justify-content: space-between;">
+      <h2>Live Behavioural Telemetry</h2>
+      <label style="display:flex; align-items:center; gap:6px; margin:0;">
+        <input type="checkbox" id="auto-verify-toggle" checked style="width:auto;">
+        Auto-verify every 15s
+      </label>
+    </div>
+
+    <div id="bio-status" class="alert">Interact normally below to test continuous authentication against your baseline.</div>
+
+    <div class="form-group">
+      <label for="scratchpad">Interaction sandbox (text stays strictly in browser memory)</label>
+      <textarea id="scratchpad" rows="3" placeholder="Type naturally or move your cursor around to generate live behavioural windows..."></textarea>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-chip"><span>Speed (CPM)</span><strong id="m-cpm">0.0</strong></div>
+      <div class="metric-chip"><span>Dwell Avg</span><strong id="m-dwell">0.0 ms</strong></div>
+      <div class="metric-chip"><span>Flight Avg (UD)</span><strong id="m-flight">0.0 ms</strong></div>
+      <div class="metric-chip"><span>Rhythm CV</span><strong id="m-rhythm">0.00</strong></div>
+      <div class="metric-chip"><span>Mouse Velocity</span><strong id="m-vel">0 px/s</strong></div>
+      <div class="metric-chip"><span>Straightness</span><strong id="m-straight">0.00</strong></div>
+      <div class="metric-chip"><span>Click Dwell</span><strong id="m-click">0 ms</strong></div>
+      <div class="metric-chip"><span>Error Rate</span><strong id="m-err">0.0%</strong></div>
+    </div>
+
+    <div class="actions-row" style="margin-top: 12px;">
+      <button type="button" id="btn-verify-now" class="btn">Verify window now</button>
+      <button type="button" id="btn-test-impersonation" class="btn btn-danger">Run impersonation test</button>
+      <a href="{% url 'enroll' %}" class="btn btn-secondary">Add enrollment samples</a>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Recent Verification Windows</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mode</th><th>IF</th><th>SVM</th><th>Risk</th><th>Decision</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for s in recent_samples %}
+            <tr>
+              <td><span class="badge">{{ s.mode }}</span></td>
+              <td class="mono">{{ s.iforest_anomaly_score|default:"—"|floatformat:3 }}</td>
+              <td class="mono">{{ s.ocsvm_anomaly_score|default:"—"|floatformat:3 }}</td>
+              <td class="mono">{{ s.risk_score|default:"—"|floatformat:1 }}</td>
+              <td>
+                <span class="badge {% if s.decision == 'allow' or s.decision == 'enrolled' %}badge-ok{% elif s.decision == 'mfa_challenge' %}badge-warn{% else %}badge-danger{% endif %}">
+                  {{ s.decision }}
+                </span>
+              </td>
+              <td class="mono muted">{{ s.created_at|date:"H:i:s" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="muted">No samples yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Privacy &amp; Data Retention</h2>
+      <p class="muted">
+        All behavioural feature windows are encrypted at rest with <strong>AES-256-GCM</strong> (bound to your user ID via AAD).
+        Raw keystrokes and passwords are never captured. Continuous logs expire automatically after {{ retention_days }} days.
+      </p>
+      <div class="actions-row" style="margin-bottom: 14px;">
+        <a href="{% url 'export_page' %}" class="btn btn-secondary btn-sm">Export my data</a>
+        <form method="post" action="{% url 'delete_my_biometrics' %}" class="inline-form">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger btn-sm">Delete all my biometric data</button>
+        </form>
+      </div>
+      <h3>My Recent Security Events</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Event</th><th>Severity</th><th>Details</th></tr></thead>
+          <tbody>
+            {% for e in recent_events %}
+            <tr>
+              <td class="mono">{{ e.event_type }}</td>
+              <td><span class="badge {% if e.severity == 'high' or e.severity == 'critical' %}badge-danger{% elif e.severity == 'medium' %}badge-warn{% else %}badge-info{% endif %}">{{ e.severity }}</span></td>
+              <td class="muted">{{ e.details|truncatechars:70 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="muted">No events recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'biometric/collector.js' %}"></script>{% endblock %}

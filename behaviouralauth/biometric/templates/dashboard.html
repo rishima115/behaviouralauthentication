@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Security Monitoring Dashboard · BehaviouralAuth{% endblock %}
+{% block content %}
+<h1>Security Monitoring Dashboard</h1>
+<p class="subtitle">Role-restricted SOC overview of authentication activity, behavioural anomalies, sessions, MFA, and ML evaluation.</p>
+
+<div class="grid grid-4">
+  <div class="card">
+    <div class="stat-label">Registered / Enrolled</div>
+    <div class="stat-value">{{ stats.total_users }} / {{ stats.enrolled_users }}</div>
+    <div class="stat-sub">Per-user IF + One-Class SVM</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Active / Suspicious Sessions</div>
+    <div class="stat-value">{{ stats.active_sessions }} / {{ stats.suspicious_sessions }}</div>
+    <div class="stat-sub">Live policy enforcement</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Failed Logins (24h)</div>
+    <div class="stat-value">{{ stats.failed_logins_24h }}</div>
+    <div class="stat-sub">Brute-force lockouts logged</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Avg Risk / High Alerts</div>
+    <div class="stat-value">{{ stats.avg_risk }} / {{ stats.high_events }}</div>
+    <div class="stat-sub">{{ stats.mfa_challenges }} MFA challenge(s)</div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Behavioural Risk &amp; Anomaly Trend</h2>
+    <canvas id="chart-risk-trend" class="chart-canvas"></canvas>
+  </div>
+  <div class="card">
+    <h2>Security Event Breakdown</h2>
+    <canvas id="chart-event-breakdown" class="chart-canvas"></canvas>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Active &amp; Recent Sessions</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>User</th><th>IP</th><th>Risk (Now / Max)</th><th>MFA</th><th>Status</th><th>Last Activity</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for s in sessions %}
+        <tr>
+          <td class="mono">{{ s.user.username }}</td>
+          <td class="mono">{{ s.ip_address }}</td>
+          <td class="mono">{{ s.current_risk_score|floatformat:1 }} / {{ s.max_risk_score|floatformat:1 }}</td>
+          <td>{% if s.mfa_verified %}<span class="badge badge-ok">verified</span>{% else %}<span class="badge">—</span>{% endif %}</td>
+          <td>
+            {% if not s.is_active %}
+              <span class="badge badge-danger">terminated</span>
+            {% elif s.is_suspicious %}
+              <span class="badge badge-warn">suspicious</span>
+            {% else %}
+              <span class="badge badge-ok">active</span>
+            {% endif %}
+          </td>
+          <td class="mono muted">{{ s.last_activity|date:"Y-m-d H:i" }}</td>
+          <td>
+            {% if is_admin and s.is_active %}
+              <form method="post" action="{% url 'terminate_session' s.pk %}" class="inline-form">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">Terminate</button>
+              </form>
+            {% else %}
+              <span class="muted">{{ s.terminated_reason|truncatechars:24|default:"—" }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="muted">No sessions recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Login Attempt Monitoring</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>User</th><th>IP</th><th>Result</th><th>Risk</th><th>Reason</th><th>Time</th></tr></thead>
+        <tbody>
+          {% for a in recent_attempts %}
+          <tr>
+            <td class="mono">{{ a.username_submitted }}</td>
+            <td class="mono">{{ a.ip_address }}</td>
+            <td>{% if a.success %}<span class="badge badge-ok">ok</span>{% else %}<span class="badge badge-danger">fail</span>{% endif %}</td>
+            <td class="mono">{{ a.risk_score|default:"—"|floatformat:1 }}</td>
+            <td class="muted">{{ a.reason|truncatechars:28 }}</td>
+            <td class="mono muted">{{ a.created_at|date:"H:i" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="muted">No login attempts yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>MFA Challenges</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>User</th><th>Risk</th><th>Status</th><th>Attempts</th><th>Reason</th></tr></thead>
+        <tbody>
+          {% for m in mfa_logs %}
+          <tr>
+            <td class="mono">{{ m.user.username }}</td>
+            <td class="mono">{{ m.risk_score|floatformat:1 }}</td>
+            <td>
+              <span class="badge {% if m.status == 'verified' %}badge-ok{% elif m.status == 'pending' %}badge-warn{% else %}badge-danger{% endif %}">
+                {{ m.status }}
+              </span>
+            </td>
+            <td class="mono">{{ m.attempts }}</td>
+            <td class="muted">{{ m.trigger_reason|truncatechars:36 }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="muted">No MFA challenges recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Security Event Log</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Event Type</th><th>Severity</th><th>User</th><th>IP</th><th>Details</th><th>Time</th></tr></thead>
+      <tbody>
+        {% for e in security_events %}
+        <tr>
+          <td class="mono">{{ e.event_type }}</td>
+          <td><span class="badge {% if e.severity == 'critical' or e.severity == 'high' %}badge-danger{% elif e.severity == 'medium' %}badge-warn{% else %}badge-info{% endif %}">{{ e.severity }}</span></td>
+          <td class="mono">{{ e.user.username|default:"anon" }}</td>
+          <td class="mono">{{ e.ip_address }}</td>
+          <td class="muted">{{ e.details|truncatechars:72 }}</td>
+          <td class="mono muted">{{ e.created_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="muted">No security events logged.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>ML Model Evaluation: Isolation Forest vs One-Class SVM</h2>
+  {% if eval_summary %}
+    <p class="subtitle">
+      {{ eval_summary.dataset.source }} — {{ eval_summary.dataset.users }} users,
+      {{ eval_summary.dataset.genuine_tests }} genuine &amp; {{ eval_summary.dataset.impostor_tests }} impostor test windows.
+    </p>
+    <div class="table-wrap" style="margin-bottom: 16px;">
+      <table>
+        <thead>
+          <tr><th>Model</th><th>FAR</th><th>FRR</th><th>EER</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th></tr>
+        </thead>
+        <tbody>
+          {% for name, m in eval_summary.models.items %}
+          <tr>
+            <td><strong>{{ name }}</strong></td>
+            <td class="mono">{{ m.far|floatformat:4 }}</td>
+            <td class="mono">{{ m.frr|floatformat:4 }}</td>
+            <td class="mono">{{ m.eer|floatformat:4 }}</td>
+            <td class="mono">{{ m.precision|floatformat:4 }}</td>
+            <td class="mono">{{ m.recall|floatformat:4 }}</td>
+            <td class="mono">{{ m.f1|floatformat:4 }}</td>
+            <td class="mono"><strong>{{ m.roc_auc|floatformat:4 }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="grid grid-2">
+      <img class="plot-img" src="{% url 'ml_plot' 'roc_comparison.png' %}" alt="ROC comparison">
+      <img class="plot-img" src="{% url 'ml_plot' 'confusion_matrices.png' %}" alt="Confusion matrices">
+      <img class="plot-img" src="{% url 'ml_plot' 'far_frr_eer.png' %}" alt="FAR FRR EER curve">
+      <img class="plot-img" src="{% url 'ml_plot' 'score_distributions.png' %}" alt="Score distributions">
+    </div>
+  {% else %}
+    <p class="muted">Run <code>python manage.py evaluate_ml</code> to generate model comparison metrics and plots.</p>
+  {% endif %}
+</div>
+
+<script id="dashboard-chart-data" type="application/json">{{ chart_payload_json|safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="{% static 'biometric/dashboard.js' %}"></script>{% endblock %}

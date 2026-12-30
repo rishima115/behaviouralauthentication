@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Behavioural Enrollment · BehaviouralAuth{% endblock %}
+{% block content %}
+<div id="bio-app"
+     data-mode="enroll"
+     data-window-ms="{{ window_ms }}"
+     data-min-samples="{{ min_samples }}"
+     data-signing-secret="{{ signing_secret }}">
+  <h1>Behavioural Profile Enrollment</h1>
+  <p class="subtitle">
+    Collect at least {{ min_samples }} natural typing and mouse windows so Isolation Forest and One-Class SVM can learn your baseline.
+    Samples are signed with HMAC-SHA256 and encrypted with AES-256-GCM.
+  </p>
+
+  <div class="card">
+    <div class="actions-row" style="justify-content: space-between;">
+      <div>
+        <strong>Enrollment progress:</strong>
+        <span id="enroll-count" class="mono">{{ profile.enrollment_samples_count }} / {{ min_samples }}</span>
+      </div>
+      {% if profile.is_enrolled %}
+        <span class="badge badge-ok">Profile Active (v{{ profile.model_version }})</span>
+      {% else %}
+        <span class="badge badge-warn">Training pending</span>
+      {% endif %}
+    </div>
+    <div class="progress-track">
+      <div id="enroll-progress" class="progress-fill {% if profile.is_enrolled %}ok{% endif %}" style="width: {{ progress_pct }}%;"></div>
+    </div>
+
+    <div id="bio-status" class="alert" style="margin-top: 12px;">
+      Type a short sentence below (your words are discarded locally — only keystroke timing and mouse kinematics are sent).
+    </div>
+
+    <div class="form-group">
+      <label for="typing-pad">Practice typing area (never transmitted)</label>
+      <textarea id="typing-pad" rows="4" placeholder="Type naturally at your normal pace, move your mouse, and click occasionally..."></textarea>
+    </div>
+
+    <div class="muted">Window elapsed</div>
+    <div class="progress-track" style="height: 6px;">
+      <div id="window-progress" class="progress-fill" style="width: 0%;"></div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-chip"><span>Speed (CPM)</span><strong id="m-cpm">0.0</strong></div>
+      <div class="metric-chip"><span>Dwell Avg</span><strong id="m-dwell">0.0 ms</strong></div>
+      <div class="metric-chip"><span>Flight Avg (UD)</span><strong id="m-flight">0.0 ms</strong></div>
+      <div class="metric-chip"><span>Rhythm CV</span><strong id="m-rhythm">0.00</strong></div>
+      <div class="metric-chip"><span>Mouse Velocity</span><strong id="m-vel">0 px/s</strong></div>
+      <div class="metric-chip"><span>Straightness</span><strong id="m-straight">0.00</strong></div>
+      <div class="metric-chip"><span>Click Dwell</span><strong id="m-click">0 ms</strong></div>
+      <div class="metric-chip"><span>Error Rate</span><strong id="m-err">0.0%</strong></div>
+    </div>
+
+    <div class="actions-row" style="margin-top: 12px;">
+      <button type="button" id="btn-capture-enroll" class="btn">Save encrypted sample</button>
+      <a id="btn-go-workspace" href="{% url 'workspace' %}" class="btn btn-secondary" {% if not profile.is_enrolled %}style="display:none;"{% endif %}>
+        Open workspace
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'biometric/collector.js' %}"></script>{% endblock %}

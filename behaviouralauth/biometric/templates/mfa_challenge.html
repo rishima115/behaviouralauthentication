@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Step-Up MFA · BehaviouralAuth{% endblock %}
+{% block container_class %}narrow{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Step-Up Verification Required</h1>
+  <p class="subtitle">
+    {% if challenge %}{{ challenge.trigger_reason }}{% else %}Please verify your identity with your authenticator app.{% endif %}
+  </p>
+
+  {% if not mfa_enabled %}
+    <div class="alert alert-warning">
+      TOTP MFA is not configured yet for this account. <a href="{% url 'mfa_setup' %}">Set up an authenticator</a> to continue.
+    </div>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-group">
+        <label for="id_code">Enter 6-digit TOTP code</label>
+        <input type="text" id="id_code" name="code" maxlength="6" autocomplete="one-time-code" required autofocus>
+        {{ form.code.errors }}
+      </div>
+      <button type="submit" class="btn btn-block">Verify session</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

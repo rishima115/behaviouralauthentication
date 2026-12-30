@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}MFA Setup · BehaviouralAuth{% endblock %}
+{% block container_class %}narrow{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>TOTP Authenticator Setup</h1>
+  <p class="subtitle">
+    Your TOTP secret is encrypted at rest with AES-256-GCM and used for step-up challenges when behavioural risk spikes.
+  </p>
+
+  {% if mfa_enabled %}
+    <div class="alert alert-success">TOTP MFA is currently enabled on your account.</div>
+  {% endif %}
+
+  <div style="text-align: center; margin: 16px 0;">
+    <img src="{{ qr_uri }}" alt="TOTP QR code" style="border-radius: 8px; border: 1px solid #243045;">
+  </div>
+  <p class="muted" style="text-align:center;">Manual key: <code class="mono">{{ secret_manual }}</code></p>
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-group">
+      <label for="id_code">6-digit authenticator code</label>
+      <input type="text" id="id_code" name="code" maxlength="6" autocomplete="one-time-code" required>
+      {{ form.code.errors }}
+    </div>
+    <button type="submit" class="btn btn-block">Verify &amp; enable MFA</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{
+  "dataset": {
+    "source": "SYNTHETIC benchmark (demo/CI only \u2014 NOT real-world accuracy; seed=42)",
+    "is_synthetic": true,
+    "users": 12,
+    "genuine_tests": 180,
+    "impostor_tests": 180,
+    "features": [
+      "cpm",
+      "error_rate",
+      "dwell_avg",
+      "dwell_std",
+      "dwell_median",
+      "flight_avg",
+      "flight_std",
+      "flight_median",
+      "dd_avg",
+      "rhythm_cv",
+      "click_dwell_avg",
+      "click_interval_avg",
+      "double_click_count",
+      "mouse_velocity_avg",
+      "mouse_velocity_std",
+      "mouse_straightness"
+    ]
+  },
+  "models": {
+    "Isolation Forest": {
+      "threshold_at_eer": 0.5688,
+      "far": 0.2167,
+      "frr": 0.2278,
+      "eer": 0.2222,
+      "far_at_0_50": 0.6056,
+      "frr_at_0_50": 0.0222,
+      "precision": 0.7809,
+      "recall": 0.7722,
+      "f1": 0.7765,
+      "roc_auc": 0.8655,
+      "confusion_matrix": [
+        [
+          141,
+          39
+        ],
+        [
+          41,
+          139
+        ]
+      ]
+    },
+    "One-Class SVM": {
+      "threshold_at_eer": 0.8254,
+      "far": 0.1778,
+      "frr": 0.1778,
+      "eer": 0.1778,
+      "far_at_0_50": 0.9667,
+      "frr_at_0_50": 0.0,
+      "precision": 0.8222,
+      "recall": 0.8222,
+      "f1": 0.8222,
+      "roc_auc": 0.9131,
+      "confusion_matrix": [
+        [
+          148,
+          32
+        ],
+        [
+          32,
+          148
+        ]
+      ]
+    },
+    "Ensemble (IF + SVM + Drift)": {
+      "threshold_at_eer": 0.5527,
+      "far": 0.1611,
+      "frr": 0.15,
+      "eer": 0.1556,
+      "far_at_0_50": 0.5056,
+      "frr_at_0_50": 0.0222,
+      "precision": 0.8407,
+      "recall": 0.85,
+      "f1": 0.8453,
+      "roc_auc": 0.9143,
+      "confusion_matrix": [
+        [
+          151,
+          29
+        ],
+        [
+          27,
+          153
+        ]
+      ]
+    }
+  },
+  "plots": [
+    "roc_comparison.png",
+    "confusion_matrices.png",
+    "far_frr_eer.png",
+    "score_distributions.png"
+  ]
+}

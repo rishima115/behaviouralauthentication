@@ -1,0 +1,35 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.role === 'admin' || auth.token.role === 'analyst')",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.role === 'admin')",
+        ".indexOn": ["created_at"],
+        "$recordId": {
+          ".validate": "newData.hasChildren(['template_cipher', 'schema_version', 'created_at'])",
+          "template_cipher": {
+            ".validate": "newData.isString() && newData.val().beginsWith('v1:') && newData.val().length < 16384"
+          },
+          "schema_version": {
+            ".validate": "newData.isNumber() && newData.val() === 2"
+          },
+          "created_at": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "audit_logs": {
+      ".read": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'analyst')",
+      ".write": "auth != null && auth.token.role === 'admin'",
+      "$logId": {
+        ".validate": "newData.hasChildren(['event_type', 'severity', 'created_at'])"
+      }
+    }
+  }
+}

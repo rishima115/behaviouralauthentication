@@ -1,1 +1,0 @@
-web: gunicorn behavioural_auth.wsgi:application

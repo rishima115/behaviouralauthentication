@@ -1,6 +1,7 @@
 from django.apps import AppConfig
 
 
-class BiometricsConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'biometrics'
+class BiometricConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "biometric"
+    verbose_name = "Behavioural Biometrics & Continuous Auth"
