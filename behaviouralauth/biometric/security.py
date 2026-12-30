@@ -178,9 +178,15 @@ def _validate_int(value: Any, low: int, high: int, name: str) -> int:
 
 
 def canonical_signing_string(features: dict[str, float], timestamp: int | float, nonce: str) -> str:
-    """Build deterministic string verified by HMAC-SHA256 on both client and server."""
+    """Build a deterministic string matching JavaScript JSON number serialization."""
+    normalized = {}
+
+    for k in FEATURE_NAMES:
+        value = float(features[k])
+        normalized[k] = int(value) if value.is_integer() else value
+
     canonical_features = json.dumps(
-        {k: features[k] for k in FEATURE_NAMES},
+        normalized,
         separators=(",", ":"),
         sort_keys=True,
     )
