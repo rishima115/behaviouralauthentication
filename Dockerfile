@@ -15,7 +15,7 @@ COPY ml_artifacts /app/ml_artifacts
 WORKDIR /app/behaviouralauth
 
 RUN python -c "import base64, secrets; open('/tmp/build_key', 'w').write(secrets.token_urlsafe(40))" && \
-    DJANGO_DEBUG=true DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput && \
+   DJANGO_DEBUG=false DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput
     rm /tmp/build_key
 
 RUN useradd --create-home appuser && chown -R appuser:appuser /app
